@@ -1,0 +1,77 @@
+name: seri-ilmu-cmms
+
+services:
+    db:
+        image: postgres:18-alpine
+        restart: unless-stopped
+        environment:
+            POSTGRES_DB: ${DB_DATABASE:-seri_ilmu_cmms}
+            POSTGRES_USER: ${DB_USERNAME:-cmms}
+            POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+        volumes:
+            - postgres_data:/var/lib/postgresql/data
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-cmms} -d ${DB_DATABASE:-seri_ilmu_cmms}"]
+            interval: 5s
+            timeout: 5s
+            retries: 20
+        networks:
+            - cmms
+
+    app:
+        build:
+            context: .
+            dockerfile: Dockerfile
+        restart: unless-stopped
+        depends_on:
+            db:
+                condition: service_healthy
+        environment:
+            APP_NAME: "Seri Ilmu CMMS"
+            APP_ENV: ${CMMS_APP_ENV:-production}
+            APP_KEY: ${APP_KEY:?Set APP_KEY in .env}
+            APP_DEBUG: ${CMMS_APP_DEBUG:-false}
+            APP_URL: ${CMMS_APP_URL:-http://localhost:8080}
+            APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Kuala_Lumpur}
+            LOG_CHANNEL: stderr
+            LOG_LEVEL: ${LOG_LEVEL:-warning}
+            DB_CONNECTION: pgsql
+            DB_HOST: db
+            DB_PORT: 5432
+            DB_DATABASE: ${DB_DATABASE:-seri_ilmu_cmms}
+            DB_USERNAME: ${DB_USERNAME:-cmms}
+            DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+            DB_SSLMODE: prefer
+            SESSION_DRIVER: database
+            CACHE_STORE: database
+            QUEUE_CONNECTION: database
+            SEED_DEMO: ${SEED_DEMO:-true}
+            CMMS_DEMO_PASSWORD: ${CMMS_DEMO_PASSWORD:-Password!234}
+        ports:
+            - "${APP_PORT:-8080}:80"
+        volumes:
+            - app_storage:/var/www/html/storage
+        networks:
+            - cmms
+
+    # Optional Cloudflare Tunnel connector. Supply a real token through the host
+    # secret store, never through the repository. Enable with:
+    # docker compose --profile tunnel up -d
+    tunnel:
+        image: cloudflare/cloudflared:latest
+        profiles: ["tunnel"]
+        restart: unless-stopped
+        depends_on:
+            app:
+                condition: service_healthy
+        command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN:?Set CLOUDFLARE_TUNNEL_TOKEN}
+        networks:
+            - cmms
+
+volumes:
+    postgres_data:
+    app_storage:
+
+networks:
+    cmms:
+        driver: bridge

@@ -1,0 +1,12 @@
+{
+    "mcpServers": {
+        "laravel-boost": {
+            "command": "wsl.exe",
+            "args": [
+                "/home/panda/.local/php/php",
+                "/home/panda/laravel/CMNS_S75712/assignment-ai/artisan",
+                "boost:mcp"
+            ]
+        }
+    }
+}
